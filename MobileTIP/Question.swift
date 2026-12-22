@@ -7,29 +7,17 @@
 
 import Foundation
 
-struct DailyChallengeData: Codable {
-    let data: DailyChallengeWrapper
-}
-
 struct DailyChallengeWrapper: Codable {
     let activeDailyCodingChallengeQuestion: DailyQuestion
 }
 
-struct QuestionData: Codable {
-    let data: QuestionWrapper
-}
-
 struct QuestionWrapper: Codable {
-    let question: Question
+    let question: Question?
 }
 
 struct DailyQuestion: Codable {
     let date: String?
     let question: Question
-}
-
-struct QuestionListResponse: Codable {
-    let data: QuestionListData
 }
 
 struct QuestionListData: Codable {
@@ -73,7 +61,8 @@ struct Question: Codable, Equatable {
     let content: String?
     let difficulty: String
     let paidOnly: Bool?
-    let acRate: Double
+    /// Acceptance rate as a percentage (0–100); `LeetCodeAPI` normalizes it.
+    var acRate: Double
     let topicTags: [TopicTag]?
     let status: String?
     let frequency: Double?
@@ -108,30 +97,7 @@ struct Question: Codable, Equatable {
 }
 
 extension Question {
-    static var empty: Question {
-        return Question(
-            questionId: "",
-            id: 0,
-            title: "",
-            titleSlug: "",
-            content: "",
-            difficulty: "",
-            paidOnly: false,
-            acRate: 0.0,
-            topicTags: [],
-            status: "",
-            frequency: 0.0,
-            isInMyFavorites: false,
-            codeSnippets: [],
-            solution: Solution(content: ""),
-            stats: "",
-            hints: [],
-            likes: 0,
-            dislikes: 0
-        )
-    }
-
-    func finishedEntry(acRatePercent: Double) -> FinishedQuestion {
-        FinishedQuestion(titleSlug: titleSlug, title: title, difficulty: difficulty, acRatePercent: acRatePercent)
+    var finishedEntry: FinishedQuestion {
+        FinishedQuestion(titleSlug: titleSlug, title: title, difficulty: difficulty, acRatePercent: acRate)
     }
 }
