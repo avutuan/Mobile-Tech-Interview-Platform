@@ -71,6 +71,7 @@ class QuestionListViewController: UIViewController, UITableViewDataSource {
             // Keep whatever loaded; only show the error screen if nothing did.
             if case .success(let dailyQuestion) = dailyResult {
                 self.dailyQuestion = dailyQuestion
+                DailyReminder.dailyQuestionLoaded(dailyQuestion.question)
             }
             if case .success(let questions) = listResult {
                 self.questions = questions
@@ -166,6 +167,7 @@ class QuestionListViewController: UIViewController, UITableViewDataSource {
         )
         cell.onFinishedToggled = { [weak tableView] finished in
             FinishedStore.setFinished(question.finishedEntry, finished)
+            DailyReminder.reschedule()
             // The daily question can also appear further down the list; keep both rows in sync.
             tableView?.reloadData()
         }
