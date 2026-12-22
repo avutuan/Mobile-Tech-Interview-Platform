@@ -46,6 +46,7 @@ class FinishedListViewController: UIViewController, UITableViewDataSource {
         )
         cell.onFinishedToggled = { [weak self] finished in
             FinishedStore.setFinished(question, finished)
+            DailyReminder.reschedule()
             self?.reload()
         }
 
