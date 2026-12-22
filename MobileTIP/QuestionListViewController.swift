@@ -71,7 +71,7 @@ class QuestionListViewController: UIViewController, UITableViewDataSource {
             // Keep whatever loaded; only show the error screen if nothing did.
             if case .success(let dailyQuestion) = dailyResult {
                 self.dailyQuestion = dailyQuestion
-                DailyReminder.dailyQuestionLoaded(dailyQuestion.question)
+                DailyReminder.dailyQuestionLoaded(dailyQuestion)
             }
             if case .success(let questions) = listResult {
                 self.questions = questions

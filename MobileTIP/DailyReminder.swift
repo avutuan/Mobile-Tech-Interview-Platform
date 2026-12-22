@@ -10,8 +10,11 @@ import UserNotifications
 ///
 /// Local notifications can't check state when they fire, so instead of one repeating
 /// reminder this schedules one-off reminders for the next few days and drops today's
-/// once the current daily question is marked finished. It reschedules whenever the
-/// daily question loads or a question's finished state changes.
+/// for the current daily question once it is marked finished. It reschedules whenever
+/// the daily question loads or a question's finished state changes.
+///
+/// LeetCode's daily changes at midnight UTC, so a reminder only names (or is skipped
+/// for) the saved daily question if that question will still be live when it fires.
 @MainActor
 enum DailyReminder {
     static let reminderHour = 17
@@ -19,15 +22,17 @@ enum DailyReminder {
     private static let identifierPrefix = "daily-reminder-"
     private static let dailySlugKey = "DailyReminder.dailySlug"
     private static let dailyTitleKey = "DailyReminder.dailyTitle"
+    private static let dailyDateKey = "DailyReminder.dailyDate"
 
     /// Runs updates one at a time so two quick toggles can't interleave and leave a stale reminder.
     private static var latestUpdate: Task<Void, Never>?
 
     /// Records the current daily question, asks for permission the first time, and reschedules.
-    static func dailyQuestionLoaded(_ question: Question) {
+    static func dailyQuestionLoaded(_ daily: DailyQuestion) {
         let defaults = UserDefaults.standard
-        defaults.set(question.titleSlug, forKey: dailySlugKey)
-        defaults.set(question.title, forKey: dailyTitleKey)
+        defaults.set(daily.question.titleSlug, forKey: dailySlugKey)
+        defaults.set(daily.question.title, forKey: dailyTitleKey)
+        defaults.set(daily.date, forKey: dailyDateKey)
 
         enqueue {
             // Only prompts if the user hasn't answered before.
@@ -62,7 +67,13 @@ enum DailyReminder {
         let defaults = UserDefaults.standard
         let dailySlug = defaults.string(forKey: dailySlugKey)
         let dailyTitle = defaults.string(forKey: dailyTitleKey)
-        let todaysDailyIsFinished = dailySlug.map(FinishedStore.isFinished) ?? false
+        let dailyDate = defaults.string(forKey: dailyDateKey)
+        let dailyIsFinished = dailySlug.map(FinishedStore.isFinished) ?? false
+
+        let utcDayFormatter = DateFormatter()
+        utcDayFormatter.locale = Locale(identifier: "en_US_POSIX")
+        utcDayFormatter.timeZone = TimeZone(identifier: "UTC")
+        utcDayFormatter.dateFormat = "yyyy-MM-dd"
 
         let calendar = Calendar.current
         let now = Date()
@@ -72,12 +83,13 @@ enum DailyReminder {
                   let fireDate = calendar.date(bySettingHour: reminderHour, minute: 0, second: 0, of: day),
                   fireDate > now else { continue }
 
-            let isToday = dayOffset == 0
-            if isToday && todaysDailyIsFinished { continue }
+            // Is the saved daily question the one that will be live when this fires?
+            let isSavedDaily = dailyDate != nil && dailyDate == utcDayFormatter.string(from: fireDate)
+            if isSavedDaily && dailyIsFinished { continue }
 
             let content = UNMutableNotificationContent()
             content.title = "Daily question"
-            if isToday, let dailyTitle {
+            if isSavedDaily, let dailyTitle {
                 content.body = "You haven't finished today's question yet: \(dailyTitle)"
             } else {
                 content.body = "Today's daily question is waiting for you."
