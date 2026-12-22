@@ -43,10 +43,10 @@ class HTMLContentView: UIView, WKNavigationDelegate {
 
     /// Shows an HTML fragment as-is.
     func showHTML(_ html: String, baseURL: URL?) {
-        load(body: html, extraHead: "", script: nil, baseURL: baseURL)
+        load(body: html, script: nil, nonce: UUID().uuidString, baseURL: baseURL)
     }
 
-    /// Converts LeetCode solution Markdown (with `$$…$$` maths) to HTML and shows it.
+    /// Converts LeetCode solution Markdown (with `$…$` / `$$…$$` maths) to HTML and shows it.
     /// `fallbackURL` is linked in place of embeds that can't play in the app.
     func showMarkdown(_ markdown: String, baseURL: URL?, fallbackURL: URL?) {
         guard let markedURL = Bundle.main.url(forResource: "marked.min", withExtension: "js"),
@@ -56,12 +56,13 @@ class HTMLContentView: UIView, WKNavigationDelegate {
         }
 
         let input = Self.jsonLiteral(["markdown": markdown, "fallbackURL": fallbackURL?.absoluteString ?? ""])
-        let script = marked + "\n" + Self.renderMarkdownScript(input: input)
-        load(body: "<div id=\"content\"></div>", extraHead: Self.katexHead, script: script, baseURL: baseURL)
+        // The script loads KaTeX itself, so it needs the page's nonce.
+        let nonce = UUID().uuidString
+        let script = marked + "\n" + Self.renderMarkdownScript(input: input, nonce: nonce)
+        load(body: "<div id=\"content\"></div>", script: script, nonce: nonce, baseURL: baseURL)
     }
 
-    private func load(body: String, extraHead: String, script: String?, baseURL: URL?) {
-        let nonce = UUID().uuidString
+    private func load(body: String, script: String?, nonce: String, baseURL: URL?) {
         let scriptTag = script.map { "<script nonce=\"\(nonce)\">\($0)</script>" } ?? ""
         let html = """
         <!doctype html>
@@ -69,8 +70,7 @@ class HTMLContentView: UIView, WKNavigationDelegate {
         <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; script-src 'nonce-\(nonce)' https://cdn.jsdelivr.net">
-        \(extraHead.replacingOccurrences(of: "NONCE", with: nonce))
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; script-src 'nonce-\(nonce)'">
         <style>\(Self.css)</style>
         </head>
         <body>
@@ -85,39 +85,68 @@ class HTMLContentView: UIView, WKNavigationDelegate {
     // MARK: - WKNavigationDelegate
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        if navigationAction.navigationType == .linkActivated, let url = navigationAction.request.url {
-            UIApplication.shared.open(url)
-            decisionHandler(.cancel)
-        } else {
+        guard navigationAction.navigationType == .linkActivated, let url = navigationAction.request.url else {
             decisionHandler(.allow)
+            return
         }
+
+        // "#section" links scroll within the page.
+        if url.fragment != nil, let current = webView.url, Self.withoutFragment(url) == Self.withoutFragment(current) {
+            decisionHandler(.allow)
+            return
+        }
+
+        if url.scheme == "https" || url.scheme == "http" {
+            UIApplication.shared.open(url)
+        }
+        decisionHandler(.cancel)
+    }
+
+    private static func withoutFragment(_ url: URL) -> URL? {
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        components?.fragment = nil
+        return components?.url
     }
 
     // MARK: - Page pieces
 
-    private static let katexHead = """
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
-    <script nonce="NONCE" src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script>
-    """
-
-    /// Pulls `$$…$$` maths out before Markdown parsing (so `_` and `\\` survive), renders the
-    /// Markdown, then renders the maths with KaTeX if it loaded, or shows it as code if not.
-    private static func renderMarkdownScript(input: String) -> String {
+    /// Renders the Markdown straight away, with maths shown as code. If there is any maths,
+    /// it then loads KaTeX (pinned, with integrity hashes) without blocking the page and
+    /// typesets the maths once it arrives.
+    ///
+    /// Maths is pulled out before Markdown parsing so underscores, asterisks and backslashes
+    /// inside it survive.
+    /// Code spans and fenced code blocks are left alone, since `$` there isn't maths.
+    private static func renderMarkdownScript(input: String, nonce: String) -> String {
         """
         (function () {
           var input = \(input);
           var maths = [];
+
+          function stash(tex) {
+            maths.push(tex);
+            return '@@MATH' + (maths.length - 1) + '@@';
+          }
+
+          function protectMaths(text) {
+            return text
+              .replace(/\\$\\$([\\s\\S]+?)\\$\\$/g, function (_, tex) { return stash(tex); })
+              // $…$ with no space just inside the dollars, not \\$ and not part of $$.
+              .replace(/(^|[^\\\\$])\\$(?![\\s$])([^$\\n]+?)(?<![\\s\\\\])\\$(?!\\$)/g, function (_, before, tex) {
+                return before + stash(tex);
+              });
+          }
+
           var source = input.markdown
             .replace(/^\\s*\\[TOC\\]\\s*$/gm, '')
-            .replace(/\\$\\$([\\s\\S]+?)\\$\\$/g, function (_, tex) {
-              maths.push(tex);
-              return '@@MATH' + (maths.length - 1) + '@@';
-            });
+            .split(/(```[\\s\\S]*?```|`[^`\\n]*`)/)
+            .map(function (part, index) { return index % 2 ? part : protectMaths(part); })
+            .join('');
 
           var container = document.getElementById('content');
           container.innerHTML = marked.parse(source);
 
-          container.querySelectorAll('iframe').forEach(function (frame) {
+          container.querySelectorAll('iframe, .video-preview').forEach(function (embed) {
             var note = document.createElement('p');
             note.className = 'embed-note';
             if (input.fallbackURL) {
@@ -128,7 +157,7 @@ class HTMLContentView: UIView, WKNavigationDelegate {
             } else {
               note.textContent = 'This part is interactive and only available on LeetCode.';
             }
-            frame.replaceWith(note);
+            embed.replaceWith(note);
           });
 
           var walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
@@ -140,20 +169,37 @@ class HTMLContentView: UIView, WKNavigationDelegate {
             node.nodeValue.split(/(@@MATH\\d+@@)/).forEach(function (part) {
               var match = part.match(/^@@MATH(\\d+)@@$/);
               if (!match) { fragment.appendChild(document.createTextNode(part)); return; }
-              var tex = maths[Number(match[1])];
               var span = document.createElement('span');
-              if (window.katex) {
-                try { katex.render(tex, span, { throwOnError: false }); }
-                catch (e) { span.textContent = tex; }
-              } else {
-                var code = document.createElement('code');
-                code.textContent = tex;
-                span.appendChild(code);
-              }
+              span.className = 'math';
+              span.dataset.tex = maths[Number(match[1])];
+              var code = document.createElement('code');
+              code.textContent = span.dataset.tex;
+              span.appendChild(code);
               fragment.appendChild(span);
             });
             node.replaceWith(fragment);
           });
+
+          if (maths.length === 0) { return; }
+
+          var stylesheet = document.createElement('link');
+          stylesheet.rel = 'stylesheet';
+          stylesheet.href = 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css';
+          stylesheet.integrity = 'sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+';
+          stylesheet.crossOrigin = 'anonymous';
+          document.head.appendChild(stylesheet);
+
+          var script = document.createElement('script');
+          script.src = 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js';
+          script.integrity = 'sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg';
+          script.crossOrigin = 'anonymous';
+          script.nonce = '\(nonce)';
+          script.onload = function () {
+            container.querySelectorAll('span.math').forEach(function (span) {
+              try { katex.render(span.dataset.tex, span, { throwOnError: false }); } catch (e) {}
+            });
+          };
+          document.head.appendChild(script);
         })();
         """
     }
