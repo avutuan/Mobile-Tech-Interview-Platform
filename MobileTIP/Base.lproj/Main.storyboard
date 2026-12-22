@@ -373,7 +373,7 @@ Constraints:
                                 <rect key="frame" x="0.0" y="103" width="393" height="698"/>
                                 <color key="backgroundColor" systemColor="systemBackgroundColor"/>
                                 <prototypes>
-                                    <tableViewCell clipsSubviews="YES" contentMode="scaleToFill" preservesSuperviewLayoutMargins="YES" selectionStyle="default" indentationWidth="10" rowHeight="80" id="Lyc-nY-cP7">
+                                    <tableViewCell clipsSubviews="YES" contentMode="scaleToFill" preservesSuperviewLayoutMargins="YES" selectionStyle="default" indentationWidth="10" reuseIdentifier="QuestionCell" rowHeight="80" id="Lyc-nY-cP7" customClass="QuestionCell" customModule="MobileTIP" customModuleProvider="target">
                                         <rect key="frame" x="0.0" y="50" width="393" height="80"/>
                                         <autoresizingMask key="autoresizingMask"/>
                                         <tableViewCellContentView key="contentView" opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center" preservesSuperviewLayoutMargins="YES" insetsLayoutMarginsFromSafeArea="NO" tableViewCell="Lyc-nY-cP7" id="gwe-qI-rpa">
@@ -391,10 +391,13 @@ Constraints:
                                                                     <fontDescription key="fontDescription" type="system" pointSize="23"/>
                                                                     <color key="tintColor" systemColor="tertiaryLabelColor"/>
                                                                     <inset key="imageEdgeInsets" minX="0.0" minY="0.0" maxX="2.2250738585072014e-308" maxY="0.0"/>
-                                                                    <state key="normal" image="circle.fill" catalog="system">
+                                                                    <state key="normal" image="circle" catalog="system">
                                                                         <color key="titleColor" white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
                                                                         <preferredSymbolConfiguration key="preferredSymbolConfiguration" configurationType="pointSize" pointSize="32"/>
                                                                     </state>
+                                                                    <connections>
+                                                                        <action selector="selectedTapped:" destination="Lyc-nY-cP7" eventType="touchUpInside" id="fQ1-aa-c01"/>
+                                                                    </connections>
                                                                 </button>
                                                             </subviews>
                                                             <constraints>
@@ -464,6 +467,11 @@ Constraints:
                                             </constraints>
                                         </tableViewCellContentView>
                                         <connections>
+                                            <outlet property="acRateLabel" destination="mRx-Oi-dAW" id="fQ1-aa-c02"/>
+                                            <outlet property="difficultyLabel" destination="HVl-Iy-WFW" id="fQ1-aa-c03"/>
+                                            <outlet property="isDailyImageView" destination="Uys-Gq-zdk" id="fQ1-aa-c04"/>
+                                            <outlet property="selectedButton" destination="R6c-MJ-yzc" id="fQ1-aa-c05"/>
+                                            <outlet property="titleLabel" destination="qKB-Ue-w9H" id="fQ1-aa-c06"/>
                                             <segue destination="q4U-oS-Myi" kind="show" id="bd4-g5-7Ip"/>
                                         </connections>
                                     </tableViewCell>
@@ -514,7 +522,6 @@ Constraints:
     <resources>
         <image name="checkmark" catalog="system" width="128" height="114"/>
         <image name="circle" catalog="system" width="128" height="123"/>
-        <image name="circle.fill" catalog="system" width="128" height="123"/>
         <image name="questionmark.circle.dashed" catalog="system" width="128" height="123"/>
         <image name="star" catalog="system" width="128" height="116"/>
         <systemColor name="labelColor">

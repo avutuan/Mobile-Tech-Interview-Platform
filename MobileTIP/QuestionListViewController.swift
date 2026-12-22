@@ -18,8 +18,6 @@ class QuestionListViewController: UIViewController, UITableViewDataSource {
     override func viewDidLoad() {
         super.viewDidLoad()
         
-//        Question.clearFromFinished()
-
         tableView.dataSource = self
         
         fetchDailyQuestion()
@@ -27,15 +25,6 @@ class QuestionListViewController: UIViewController, UITableViewDataSource {
         fetchQuestions()
     }
     
-//    private func sortQuestions() {
-//        let finished = Set(Question.getQuestions())
-//        questions.sort {
-//            let aFinished = finished.contains($0)
-//            let bFinished = finished.contains($1)
-//            return !aFinished && bFinished // unfinished first
-//        }
-//    }
-
     
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
@@ -43,6 +32,9 @@ class QuestionListViewController: UIViewController, UITableViewDataSource {
         if let selectedIndexPath = tableView.indexPathForSelectedRow {
             tableView.deselectRow(at: selectedIndexPath, animated: animated)
         }
+
+        // Finished state may have changed on the Finished tab.
+        tableView.reloadData()
     }
     
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
@@ -51,26 +43,25 @@ class QuestionListViewController: UIViewController, UITableViewDataSource {
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "QuestionCell", for: indexPath) as! QuestionCell
-        
-        var question: Question
-        
-        if indexPath.row == 0 {
-            question = dailyQuestion
-            
-            cell.isDailyImageView.image = UIImage(systemName: "star.fill")
-            cell.acRateLabel.text = String(format: "%.1f%%", question.acRate)
-        } else {
-            question = questions[indexPath.row - 1]
-            
-            cell.isDailyImageView.image = nil
-            cell.acRateLabel.text = String(format: "%.1f%%", question.acRate * 100)
+
+        let isDaily = indexPath.row == 0
+        let question = isDaily ? dailyQuestion : questions[indexPath.row - 1]
+        // The daily query returns acRate as a percentage; the list query returns a 0–1 fraction.
+        let acRatePercent = isDaily ? question.acRate : question.acRate * 100
+
+        cell.configure(
+            title: question.title,
+            difficulty: question.difficulty,
+            acRatePercent: acRatePercent,
+            isDaily: isDaily,
+            isFinished: FinishedStore.isFinished(question.titleSlug)
+        )
+        cell.onFinishedToggled = { [weak tableView] finished in
+            FinishedStore.setFinished(question.finishedEntry(acRatePercent: acRatePercent), finished)
+            // The daily question can also appear further down the list; keep both rows in sync.
+            tableView?.reloadData()
         }
-        
-        cell.titleLabel.text = question.title
-        cell.difficultyLabel.text = question.difficulty.uppercased()
-        
-        cell.question = question
-        
+
         return cell
     }
     
