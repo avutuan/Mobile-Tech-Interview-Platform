@@ -8,27 +8,42 @@
 import UIKit
 
 class QuestionListViewController: UIViewController, UITableViewDataSource {
-    
-    @IBOutlet weak var tableView: UITableView!
-    private var questions: [Question] = []
-    private var dailyQuestion: Question =
-    Question.empty
 
-    
+    @IBOutlet weak var tableView: UITableView!
+
+    private var dailyQuestion: DailyQuestion?
+    private var questions: [Question] = []
+    private var isLoading = false
+    private var loadError: Error?
+    private var loadTask: Task<Void, Never>?
+
+    /// The daily question (if loaded) followed by the question list.
+    private var rows: [Question] {
+        (dailyQuestion.map { [$0.question] } ?? []) + questions
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
-        
+
         tableView.dataSource = self
-        
-        fetchDailyQuestion()
-        
-        fetchQuestions()
+
+        let refreshControl = UIRefreshControl()
+        refreshControl.addTarget(self, action: #selector(refreshPulled), for: .valueChanged)
+        tableView.refreshControl = refreshControl
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(appWillEnterForeground),
+            name: UIApplication.willEnterForegroundNotification,
+            object: nil
+        )
+
+        load()
     }
-    
-    
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        
+
         if let selectedIndexPath = tableView.indexPathForSelectedRow {
             tableView.deselectRow(at: selectedIndexPath, animated: animated)
         }
@@ -36,132 +51,125 @@ class QuestionListViewController: UIViewController, UITableViewDataSource {
         // Finished state may have changed on the Finished tab.
         tableView.reloadData()
     }
-    
-    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        return questions.count + 1
+
+    // MARK: - Loading
+
+    private func load() {
+        loadTask?.cancel()
+        isLoading = true
+        loadError = nil
+        setNeedsUpdateContentUnavailableConfiguration()
+
+        loadTask = Task { [weak self] in
+            async let daily = Result { try await LeetCodeAPI.dailyQuestion() }
+            async let list = Result { try await LeetCodeAPI.questionList() }
+            // Run both requests at once and wait for each, whether or not the other fails.
+            let (dailyResult, listResult) = await (daily, list)
+
+            guard let self, !Task.isCancelled else { return }
+
+            // Keep whatever loaded; only show the error screen if nothing did.
+            if case .success(let dailyQuestion) = dailyResult {
+                self.dailyQuestion = dailyQuestion
+            }
+            if case .success(let questions) = listResult {
+                self.questions = questions
+            }
+            if case .failure(let error) = dailyResult {
+                self.loadError = error
+            } else if case .failure(let error) = listResult {
+                self.loadError = error
+            }
+
+            self.isLoading = false
+            self.tableView.refreshControl?.endRefreshing()
+            self.tableView.reloadData()
+            self.setNeedsUpdateContentUnavailableConfiguration()
+        }
     }
-    
+
+    @objc private func refreshPulled() {
+        load()
+    }
+
+    @objc private func appWillEnterForeground() {
+        // LeetCode's daily question changes at midnight UTC.
+        if dailyQuestion?.date != Self.todayUTC() {
+            load()
+        }
+    }
+
+    private static func todayUTC() -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: Date())
+    }
+
+    override func updateContentUnavailableConfiguration(using state: UIContentUnavailableConfigurationState) {
+        guard rows.isEmpty else {
+            contentUnavailableConfiguration = nil
+            return
+        }
+
+        if isLoading {
+            var configuration = UIContentUnavailableConfiguration.loading()
+            configuration.background.backgroundColor = .systemBackground
+            contentUnavailableConfiguration = configuration
+        } else if let loadError {
+            var configuration = UIContentUnavailableConfiguration.empty()
+            configuration.image = UIImage(systemName: "wifi.exclamationmark")
+            configuration.text = "Couldn't load questions"
+            configuration.secondaryText = loadError.localizedDescription
+            var button = UIButton.Configuration.borderedProminent()
+            button.title = "Try Again"
+            configuration.button = button
+            configuration.background.backgroundColor = .systemBackground
+            configuration.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.load() }
+            contentUnavailableConfiguration = configuration
+        } else {
+            contentUnavailableConfiguration = nil
+        }
+    }
+
+    // MARK: - Table view
+
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        return rows.count
+    }
+
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "QuestionCell", for: indexPath) as! QuestionCell
 
-        let isDaily = indexPath.row == 0
-        let question = isDaily ? dailyQuestion : questions[indexPath.row - 1]
-        // The daily query returns acRate as a percentage; the list query returns a 0–1 fraction.
-        let acRatePercent = isDaily ? question.acRate : question.acRate * 100
+        let question = rows[indexPath.row]
 
         cell.configure(
             title: question.title,
             difficulty: question.difficulty,
-            acRatePercent: acRatePercent,
-            isDaily: isDaily,
+            acRatePercent: question.acRate,
+            isDaily: dailyQuestion != nil && indexPath.row == 0,
             isFinished: FinishedStore.isFinished(question.titleSlug)
         )
         cell.onFinishedToggled = { [weak tableView] finished in
-            FinishedStore.setFinished(question.finishedEntry(acRatePercent: acRatePercent), finished)
+            FinishedStore.setFinished(question.finishedEntry, finished)
             // The daily question can also appear further down the list; keep both rows in sync.
             tableView?.reloadData()
         }
 
         return cell
     }
-    
+
     override func prepare(for segue: UIStoryboardSegue, sender: Any?) {
-        guard let selectedIndexPath = tableView.indexPathForSelectedRow else { return }
-        
-        guard let detailViewController = segue.destination as? QuestionDetailViewController else { return }
+        guard let selectedIndexPath = tableView.indexPathForSelectedRow,
+              let detailViewController = segue.destination as? QuestionDetailViewController else { return }
 
-        if selectedIndexPath.row == 0 {
-            detailViewController.question = dailyQuestion
+        let question = rows[selectedIndexPath.row]
+        if dailyQuestion != nil && selectedIndexPath.row == 0 {
+            // The daily query already includes the full question.
+            detailViewController.question = question
         } else {
-            let slug = questions[selectedIndexPath.row - 1].titleSlug
-            detailViewController.titleSlug = slug
+            detailViewController.titleSlug = question.titleSlug
         }
-    }
-
-    
-    private func fetchDailyQuestion() {
-        let parameters = "{\"query\":\"query questionOfToday {\\n  activeDailyCodingChallengeQuestion {\\n    date\\n    question {\\n      questionId\\n      content\\n      acRate\\n      difficulty\\n      title\\n      titleSlug\\n      codeSnippets {\\n        lang\\n        langSlug\\n        code\\n      }\\n      solution {\\n        content\\n      }\\n      stats\\n      hints\\n      likes\\n      dislikes\\n    }\\n  }\\n}\\n\",\"variables\":{}}"
-        let postData = parameters.data(using: .utf8)
-
-        var request = URLRequest(url: URL(string: "https://leetcode.com/graphql")!,timeoutInterval: Double.infinity)
-        request.addValue("application/json", forHTTPHeaderField: "Content-Type")
-
-        request.httpMethod = "POST"
-        request.httpBody = postData
-
-        let task = URLSession.shared.dataTask(with: request) { data, response, error in
-            guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
-                print("Server Error: response: \(String(describing: response))")
-                return
-            }
-            
-            guard let data = data else {
-                print(String(describing: error))
-                return
-            }
-            
-            do {
-                let decoder = JSONDecoder()
-                
-                let questionResponse = try decoder.decode(DailyChallengeData.self, from: data)
-                
-                let question = questionResponse.data.activeDailyCodingChallengeQuestion.question
-                
-                DispatchQueue.main.async { [weak self] in
-                    print("✅ SUCCESS!!! Fetched the daily question")
-                    print("Title: \(question.title)")
-                    
-                    self?.dailyQuestion = question
-                    
-                    self?.tableView.reloadData()
-                }
-            } catch {
-                print("🚨 Error decoding JSON data into Question Response: \(error.localizedDescription)")
-                return
-            }
-        }
-
-        task.resume()
-
-    }
-    
-    private func fetchQuestions() {
-        let parameters = "{\"query\":\"query problemsetQuestionList($limit: Int) {\\n  problemsetQuestionListV2(\\n    categorySlug: \\\"\\\",\\n    limit: $limit,\\n    skip: 0\\n  ) {\\n    questions {\\n      titleSlug\\n    }\\n  }\\n}\\n\",\"variables\":{\"limit\":20}}"
-        let postData = parameters.data(using: .utf8)
-        
-        var request = URLRequest(url: URL(string: "https://leetcode.com/graphql")!,timeoutInterval: Double.infinity)
-        request.addValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.addValue("csrftoken=qgmuc0zTmSjxTHZwIm0DBNtmtDL1Fmt875CdQDQTYHxly6MGl4xBfIvCTfReW7jA", forHTTPHeaderField: "Cookie")
-        
-        request.httpMethod = "POST"
-        request.httpBody = postData
-        
-        let task = URLSession.shared.dataTask(with: request) { data, response, error in
-            guard let data = data else {
-                print(String(describing: error))
-                return
-            }
-            
-            do {
-                let decoder = JSONDecoder()
-                
-                let questionResponse = try decoder.decode(QuestionListResponse.self, from: data)
-                
-                let questions = questionResponse.data.problemsetQuestionListV2.questions
-                
-                DispatchQueue.main.async { [weak self] in
-                    print("✅ SUCCESS!!! Fetched the questions")
-                    
-                    self?.questions = questions
-                    
-                    self?.tableView.reloadData()
-                }
-            } catch {
-                print("🚨 Error decoding JSON data into Question Response: \(error.localizedDescription)")
-                return
-            }
-        }
-        
-        task.resume()
     }
 }
