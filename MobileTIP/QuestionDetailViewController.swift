@@ -11,19 +11,9 @@ class QuestionDetailViewController: UIViewController {
 
     @IBOutlet weak var titleLabel: UILabel!
     @IBOutlet weak var difficultyLabel: UILabel!
-    @IBOutlet weak var contentTextView: UITextView!
-    @IBOutlet weak var hintsTextView: UITextView!
+    @IBOutlet weak var contentView: HTMLContentView!
     @IBOutlet weak var likesLabel: UILabel!
     @IBOutlet weak var dislikesLabel: UILabel!
-
-    @IBAction func showSolution(_ sender: Any) {
-        guard question?.solution?.content?.isEmpty == false else {
-            let alert = UIAlertController(title: "No Solution", message: "This problem doesn't have a public solution available.", preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "OK", style: .default))
-            present(alert, animated: true)
-            return
-        }
-    }
 
     /// Set this when the full question is already loaded…
     var question: Question?
@@ -43,10 +33,23 @@ class QuestionDetailViewController: UIViewController {
         }
     }
 
+    override func shouldPerformSegue(withIdentifier identifier: String, sender: Any?) -> Bool {
+        guard identifier == "ShowSolution" else { return true }
+
+        if question?.solution?.content?.isEmpty == false {
+            return true
+        }
+        let alert = UIAlertController(title: "No Solution", message: "This problem doesn't have a public solution available.", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        present(alert, animated: true)
+        return false
+    }
+
     override func prepare(for segue: UIStoryboardSegue, sender: Any?) {
         if segue.identifier == "ShowSolution" {
             guard let destination = segue.destination as? SolutionViewController else { return }
-            destination.solutionHTML = question?.solution?.content
+            destination.solutionMarkdown = question?.solution?.content
+            destination.titleSlug = question?.titleSlug
         }
     }
 
@@ -98,22 +101,21 @@ class QuestionDetailViewController: UIViewController {
         titleLabel.text = question.title
         difficultyLabel.text = question.difficulty
 
+        var html: String
         if let content = question.content {
-            contentTextView.text = content.htmlToPlainText
+            html = content
         } else if question.paidOnly == true {
-            contentTextView.text = "This is a LeetCode Premium question, so its description isn't available."
+            html = "<p>This is a LeetCode Premium question, so its description isn't available.</p>"
         } else {
-            contentTextView.text = "No description available."
+            html = "<p>No description available.</p>"
         }
 
-        if let hints = question.hints, !hints.isEmpty {
-            let hintsHTML = hints.enumerated()
-                .map { index, hint in "<p>Hint \(index + 1): \(hint)</p>" }
-                .joined()
-            hintsTextView.text = hintsHTML.htmlToPlainText
-        } else {
-            hintsTextView.text = "No hints :/"
+        // Collapsed so hints don't give the answer away.
+        for (index, hint) in (question.hints ?? []).enumerated() {
+            html += "<details><summary>Hint \(index + 1)</summary>\(hint)</details>"
         }
+
+        contentView.showHTML(html, baseURL: URL(string: "https://leetcode.com/problems/\(question.titleSlug)/"))
 
         likesLabel.text = "Likes 👍✅: \(question.likes.map(String.init) ?? "n/a")"
         dislikesLabel.text = "Dislikes 👎🚫: \(question.dislikes.map(String.init) ?? "n/a")"

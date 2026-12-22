@@ -210,50 +210,10 @@
                                         <color key="textColor" systemColor="secondaryLabelColor"/>
                                         <nil key="highlightedColor"/>
                                     </label>
-                                    <textView clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="scaleToFill" editable="NO" translatesAutoresizingMaskIntoConstraints="NO" id="d3h-Gc-yhz">
-                                        <rect key="frame" x="0.0" y="57" width="385" height="431"/>
+                                    <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="d3h-Gc-yhz" customClass="HTMLContentView" customModule="MobileTIP" customModuleProvider="target">
+                                        <rect key="frame" x="0.0" y="57" width="385" height="559"/>
                                         <color key="backgroundColor" systemColor="systemGray6Color"/>
-                                        <string key="text">You are given an array nums consisting of positive integers.
-
-We call a subarray of an array complete if the following condition is satisfied:
-
-- The number of distinct elements in the subarray is equal to the number of distinct elements in the whole array.
-
-Return the number of complete subarrays.
-
-A subarray is a contiguous non-empty part of an array.
-
-Example 1:
-
-Input: nums = [1,3,1,2,2]  
-Output: 4  
-Explanation: The complete subarrays are the following: [1,3,1,2], [1,3,1,2,2], [3,1,2] and [3,1,2,2].
-
-Example 2:
-
-Input: nums = [5,5,5,5]  
-Output: 10  
-Explanation: The array consists only of the integer 5, so any subarray is complete. The number of subarrays that we can choose is 10.
-
-Constraints:
-
-- 1 &lt;= nums.length &lt;= 1000
-- 1 &lt;= nums[i] &lt;= 2000
-</string>
-                                        <color key="textColor" systemColor="labelColor"/>
-                                        <fontDescription key="fontDescription" name="Avenir-Book" family="Avenir" pointSize="16"/>
-                                        <textInputTraits key="textInputTraits" autocapitalizationType="sentences"/>
-                                    </textView>
-                                    <textView clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="scaleToFill" editable="NO" text="Hints" selectable="NO" translatesAutoresizingMaskIntoConstraints="NO" id="ra0-rD-Rz3">
-                                        <rect key="frame" x="0.0" y="488" width="385" height="128"/>
-                                        <color key="backgroundColor" systemColor="systemGray5Color"/>
-                                        <constraints>
-                                            <constraint firstAttribute="height" constant="128" id="tlt-WY-Fr9"/>
-                                        </constraints>
-                                        <color key="textColor" systemColor="labelColor"/>
-                                        <fontDescription key="fontDescription" name="Avenir-Book" family="Avenir" pointSize="16"/>
-                                        <textInputTraits key="textInputTraits" autocapitalizationType="sentences"/>
-                                    </textView>
+                                    </view>
                                     <stackView opaque="NO" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="lfn-Uu-EyQ">
                                         <rect key="frame" x="0.0" y="616" width="385" height="24"/>
                                         <subviews>
@@ -290,7 +250,6 @@ Constraints:
                                             <color key="titleColor" systemColor="labelColor"/>
                                         </state>
                                         <connections>
-                                            <action selector="showSolution:" destination="q4U-oS-Myi" eventType="touchUpInside" id="uNU-yc-n5R"/>
                                             <segue destination="JMh-Ce-mp7" kind="show" identifier="ShowSolution" id="3Ss-gE-aqS"/>
                                         </connections>
                                     </button>
@@ -308,10 +267,9 @@ Constraints:
                     </view>
                     <navigationItem key="navigationItem" title="Question" id="xYV-nB-zdM"/>
                     <connections>
-                        <outlet property="contentTextView" destination="d3h-Gc-yhz" id="Car-uk-Rhw"/>
+                        <outlet property="contentView" destination="d3h-Gc-yhz" id="Car-uk-Rhw"/>
                         <outlet property="difficultyLabel" destination="MPl-Am-5ZU" id="UGF-AM-nwM"/>
                         <outlet property="dislikesLabel" destination="01X-5q-gbP" id="Sl2-pU-sgb"/>
-                        <outlet property="hintsTextView" destination="ra0-rD-Rz3" id="Z1h-bw-wRM"/>
                         <outlet property="likesLabel" destination="ila-KP-pcF" id="FuT-uP-spj"/>
                         <outlet property="titleLabel" destination="2fb-MU-OfZ" id="QJX-if-0wP"/>
                     </connections>
@@ -328,20 +286,10 @@ Constraints:
                         <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <textView clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="scaleToFill" editable="NO" usesAttributedText="YES" translatesAutoresizingMaskIntoConstraints="NO" id="5XK-bI-Nor">
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="5XK-bI-Nor" customClass="HTMLContentView" customModule="MobileTIP" customModuleProvider="target">
                                 <rect key="frame" x="4" y="103" width="385" height="666"/>
                                 <color key="backgroundColor" systemColor="systemBackgroundColor"/>
-                                <attributedString key="attributedText">
-                                    <fragment>
-                                        <string key="content">Lorem ipsum dolor sit er elit lamet, consectetaur cillium adipisicing pecu, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Nam liber te conscient to factor tum poen legum odioque civiuda.</string>
-                                        <attributes>
-                                            <color key="NSColor" systemColor="labelColor"/>
-                                            <font key="NSFont" size="16" name="Avenir-Book"/>
-                                        </attributes>
-                                    </fragment>
-                                </attributedString>
-                                <textInputTraits key="textInputTraits" autocapitalizationType="sentences"/>
-                            </textView>
+                            </view>
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="vNa-Sk-hCt"/>
                         <color key="backgroundColor" systemColor="systemBackgroundColor"/>
@@ -354,7 +302,7 @@ Constraints:
                     </view>
                     <navigationItem key="navigationItem" title="Solution" id="NpW-Dm-8uv"/>
                     <connections>
-                        <outlet property="solutionTextView" destination="5XK-bI-Nor" id="JYC-Xg-83Q"/>
+                        <outlet property="solutionView" destination="5XK-bI-Nor" id="JYC-Xg-83Q"/>
                     </connections>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="cm8-v4-t1M" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder"/>

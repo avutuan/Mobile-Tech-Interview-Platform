@@ -8,16 +8,26 @@
 import UIKit
 
 class SolutionViewController: UIViewController {
-    
-    @IBOutlet weak var solutionTextView: UITextView!
-    var solutionHTML: String?
-    
-    let noSolution: String = "No solution available."
+
+    @IBOutlet weak var solutionView: HTMLContentView!
+
+    var solutionMarkdown: String?
+    var titleSlug: String?
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        
-        solutionTextView.attributedText = solutionHTML?.htmlToPlainText.markdownToAttributedString ?? noSolution.markdownToAttributedString
+
+        guard let solutionMarkdown, !solutionMarkdown.isEmpty else {
+            solutionView.showHTML("<p>No solution available.</p>", baseURL: nil)
+            return
+        }
+
+        // Solution images use paths like "../Figures/…", relative to the problem's page.
+        let problemURL = titleSlug.flatMap { URL(string: "https://leetcode.com/problems/\($0)/") }
+        solutionView.showMarkdown(
+            solutionMarkdown,
+            baseURL: problemURL,
+            fallbackURL: problemURL?.appendingPathComponent("editorial")
+        )
     }
 }
-
