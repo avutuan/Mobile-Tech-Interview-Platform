@@ -85,7 +85,20 @@ class QuestionListViewController: UIViewController, UITableViewDataSource {
             self.tableView.refreshControl?.endRefreshing()
             self.tableView.reloadData()
             self.setNeedsUpdateContentUnavailableConfiguration()
+
+            // The error screen only covers an empty list, so tell the user some other way.
+            if let error = self.loadError, !self.rows.isEmpty {
+                self.showRefreshFailedAlert(error)
+            }
         }
+    }
+
+    private func showRefreshFailedAlert(_ error: Error) {
+        guard presentedViewController == nil else { return }
+        let alert = UIAlertController(title: "Couldn't refresh questions", message: error.localizedDescription, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Try Again", style: .default) { [weak self] _ in self?.load() })
+        present(alert, animated: true)
     }
 
     @objc private func refreshPulled() {
