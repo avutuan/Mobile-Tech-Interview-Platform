@@ -108,10 +108,6 @@ struct Question: Codable, Equatable {
 }
 
 extension Question {
-    static var finishedKey: String {
-        return "Finished"
-    }
-    
     static var empty: Question {
         return Question(
             questionId: "",
@@ -134,50 +130,8 @@ extension Question {
             dislikes: 0
         )
     }
-    
-    static func save(_ questions: [Question]) {
-        let defaults = UserDefaults.standard
-        
-        let encodedData = try! JSONEncoder().encode(questions)
-        
-        defaults.set(encodedData, forKey: Question.finishedKey)
-    }
-    
-    static func getQuestions() -> [Question] {
-        let defaults = UserDefaults.standard
-        
-        if let data = defaults.data(forKey: Question.finishedKey) {
-            let decodedQuestions = try! JSONDecoder().decode( [Question].self, from: data)
-            return decodedQuestions
-        } else {
-            return []
-        }
-    }
-    
-    func addToFinished() {
-        var finishedQuestions = Question.getQuestions()
-        
-        print("Added to Finished")
-        finishedQuestions.append(self)
-        
-        Question.save(finishedQuestions)
-    }
-    
-    func removeFromFinished() {
-        var finishedQuestions = Question.getQuestions()
-        
-        finishedQuestions.removeAll { question in
-            return self == question
-        }
-        
-        Question.save(finishedQuestions)
-    }
-    
-    static func clearFromFinished() {
-        var finishedQuestions = Question.getQuestions()
-        
-        finishedQuestions.removeAll()
-        
-        Question.save(finishedQuestions)
+
+    func finishedEntry(acRatePercent: Double) -> FinishedQuestion {
+        FinishedQuestion(titleSlug: titleSlug, title: title, difficulty: difficulty, acRatePercent: acRatePercent)
     }
 }
